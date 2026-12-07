@@ -45,6 +45,7 @@ def run_load():
     engine = sa.create_engine(f"mssql+pyodbc:///?odbc_connect={params}")
 
     # 3. DUMP DATA TO TABLES
+    # create your own database tables first and dump the data into the prexisiting tables rather than just creating a completly new table
     try:
         # Dump Awards
         logging.info("Dumping awards to table 'dim_awards'...")

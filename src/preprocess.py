@@ -3,6 +3,10 @@ import os
 import logging
 import pandas as pd
 
+# TODO and edit
+# keep certain columns that ive dropped previously
+# "recipient UEI", "generated internal id" (primary key)
+
 # Configure logging for preprocessing stage
 logging.basicConfig(
     level=logging.INFO,

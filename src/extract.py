@@ -4,6 +4,7 @@ from pathlib import Path
 
 import pandas as pd
 import requests
+# add pagination
 
 # API ENDPOINTS
 BASE_URL = "https://api.usaspending.gov/api/v2"
@@ -14,32 +15,38 @@ TRANSACTION_ENDPOINT = f"{BASE_URL}/search/spending_by_transaction/"
 today = date.today()
 start_date = today - timedelta(days=30)
 
-# shared filters
-filters = {
+# Filters for award_payload
+award_filters = {
     "award_type_codes": ["A", "B", "C", "D"],
     "time_period": [
         {
             "start_date": start_date.isoformat(),
             "end_date": today.isoformat(),
-            # filter by "base transaction date/base action date" not PoP
             "date_type": "new_awards_only"
         }
     ]
 }
-    
+
 # --------------------------------------------------
-# 2. Retrieve award-level data
+# 1a. Retrieve award-level data
 # --------------------------------------------------
 
 award_payload = {
-    "filters": filters,
+    "filters": award_filters,
     "fields": [
-        "Award ID", # unique identifier for the award
-        "Recipient Name", # company name
-        "Description", # award description (to understand the contracts purpose)
-        "Base Obligation Date", # the date of the first funding is being commited to the award
-        "Award Amount", # money awarded so far - money the gov has officially locked in and signed away to be spent on this contract so far. (Can incr over time via contract modifications)
-        "Last Modified Date" # monitor the latest date of the details of a reported award/transaction record were last updated, processed etc.
+        "Award ID", #
+        "Recipient Name",#
+        "Base Obligation Date",
+        "Start Date",
+        "End Date",
+        "Award Amount",
+        "Total Outlays", # total amount actually awarded based on the obligation transactions (federal action obli)
+        "Awarding Agency",#
+        "Awarding Sub Agency",#
+        "Contract Award Type",
+        "NAICS",#
+        "PSC",#
+        "Description"
     ],
     "limit": 100,
     "page": 1,
@@ -55,21 +62,40 @@ award_response = requests.post(
 award_response.raise_for_status()
 
 awards = award_response.json().get("results", [])
-
 print(f"Award records retrieved: {len(awards)}")
 
 # --------------------------------------------------
-# 2. Retrieve transaction-level data
+# 1b. Retrieve transaction-level data
 # --------------------------------------------------
 
+# Extract unique, non-empty Award IDs and wrap in double quotes for exact matching
+award_ids = [
+    f'"{row["Award ID"]}"'
+    for row in awards
+    if row.get("Award ID")
+]
+award_ids = list(dict.fromkeys(award_ids))  # deduplicate while preserving order
+
+transactions = []
+if award_ids:
+    transaction_filters = {
+        "award_type_codes": ["A", "B", "C", "D"],
+        # A (BPA Call), C (Delivery Order) >> always tied to an existing parent agreement/IDV (mod_0 = parent IDV award)
+        # B (Purchase Order), D (Definitive Contract) >> standalone awards (mod_0 = original contract award)
+        "award_ids": award_ids
+    }
+
 transaction_payload = {
-    "filters": filters,
+    "filters": transaction_filters,
     "fields": [
         "Award ID", # same as the award-level data
         "Recipient Name",
-        "Action Date", # date of admin modification 
+        "generated_internal_id", # unique identifier for the transaction
+        "Recipient UEI", # unique entity identifier for the recipient
+        "Action Date", # date of modification 
+        "Action Type", # type of modification (used to identify which transaction is from the original award and also used to identify unexpected ceiling increases for subsequent mods)
         "Transaction Amount", # value of each transaction (federal action obligation)
-        "Mod", # modification number of the transaction
+        "Mod", # modification number of the transaction made on the award (0 = intial base award, usually has the sharpest immediate price rxn)
         "Transaction Description", # understand the nature of the trans
         "Award Type", # type of award (contract, grant, loan, etc.)
     ],
@@ -85,7 +111,6 @@ transaction_response = requests.post(
     timeout=60
 )
 transaction_response.raise_for_status()
-
 transactions = transaction_response.json().get("results", [])
 
 print(f"Transaction records retrieved: {len(transactions)}")
@@ -94,34 +119,25 @@ print(f"Transaction records retrieved: {len(transactions)}")
 # make steps 1 and 2 cleaner
 
 # --------------------------------------------------
-# 3. Save raw API results
+# 2. Save raw API as JSON and CSV files
 # --------------------------------------------------
 
 output_dir = Path("data/raw")
 output_dir.mkdir(parents=True, exist_ok=True)
 
-with open(
-    output_dir / "awards_raw.json",
-    "w",
-    encoding="utf-8"
-) as file:
+with open(output_dir / "awards_raw.json","w",encoding="utf-8") as file:
     json.dump(awards, file, indent=2, ensure_ascii=False)
 
-with open(
-    output_dir / "transactions_raw.json",
-    "w",
-    encoding="utf-8"
-) as file:
+with open(output_dir / "transactions_raw.json","w",encoding="utf-8") as file:
     json.dump(transactions, file, indent=2, ensure_ascii=False)
 
-# --------------------------------------------------
-# 4. Convert results to DataFrames
-# --------------------------------------------------
-
+# Convert to DataFrames & clean numeric columns
 awards_df = pd.DataFrame(awards)
-transactions_df = pd.DataFrame(transactions)
+for col in ["Award Amount", "Total Outlays"]:
+    if col in awards_df.columns:
+        awards_df[col] = pd.to_numeric(awards_df[col], errors="coerce")
 
-# Convert transaction amount to numeric
+transactions_df = pd.DataFrame(transactions)
 if "Transaction Amount" in transactions_df.columns:
     transactions_df["Transaction Amount"] = pd.to_numeric(
         transactions_df["Transaction Amount"],
@@ -129,12 +145,6 @@ if "Transaction Amount" in transactions_df.columns:
     )
 
 # Save CSV files
-awards_df.to_csv(
-    output_dir / "awards_raw.csv",
-    index=False
-)
+awards_df.to_csv(output_dir / "awards_raw.csv",index=False)
+transactions_df.to_csv(output_dir / "transactions_raw.csv",index=False)
 
-transactions_df.to_csv(
-    output_dir / "transactions_raw.csv",
-    index=False
-)
