@@ -1,32 +1,32 @@
 # Main objective
-im working on a personal project to create a visualisation tool that uses data from usaspending.gov api endpoints (and another website that provides stock market data) to see how company's stock price reacts to the newly gov funding obligations (contracts)
+im working on a personal project to create a visualisation tool (analytical engine) that uses data from usaspending.gov api endpoints (and another website that provides stock market data) to see how company's stock price reacts to the newly gov funding obligations (contracts, grants etc)
 
 Topic qn rephrased:
 Does new government funding obligations of an award (initial base award) correspond to a measurable stock market reaction?
-- When the government officially commits to spending new money (mod_0), can we prove with data that stock prices move in response—and if so, WHEN does that move actually happen?
+- Given a company's government contract activity, historical stock performance and current market sentiment, what useful information can we derive to help an investor evaluate that company?
 
 types of funding obligations >> rolled-up parent contracts, grants, loans, subsidies
 
 # Next
 - create github project repo ✅
 ---------------------------------------------------------------------
-1/12 1113am
-- currently editing the extract script to exclude the awards endpoints and finalising the fields to use in trans endpoint 🔄
+12/12 346pm
+- currently revised my first end product of the project (create an analytical engine; brain of the tool) that can help users evaluate a company ✅
+- finished making the data extraction pipeline (extract a small sample of data from the trans endpoint for testing first before more data handling) ✅
+- should separate the unexpected ceiling increases (using award type) from the "extraction" pipeline 🔄
 - continue building the working pipeline after answering the QNS
     - recipient mapping ticker next (yfinance - load stock prices, ttm, volume etc) 🔄
     - set a practical threshold for the Materiality filter metrics (at what % of the ratio is considered a big win etc.)
         (trans / ttm rev and trans / mrkt cap) 🔄
 
-
-    - major unexpected ceiling increases (what does this mean?) 🔄 (gemini)
-        - mods (1,2,3,4...) that expands the deal beyond what was originally expected
-        - how to identify them?? 🔄🔄 (unexpected ceiling increases = award type code [A, B, D])
-        -  what does each award type code mean? 🔄
-
+# next time
+clean the raw data and continue data processing before doing further data analysis in sql server (create tables, create metrics)
 
 WHAT DOES THIS MEAN? ✅
 - Should you keep the Award step?
 Yes, if you care about award-level ceilings, cumulative totals, or period of performance (Award Amount, Total Outlays, Start Date, End Date), because spending_by_transaction only exposes individual modification obligations (Transaction Amount) and Action Date. If you only need individual obligation events and modification history, you can skip spending_by_award and pass filters directly to spending_by_transaction.
+
+award type codes (A,B,C,D)
 ----------------------------------------------------------------------
 
 # B4 the main proj...
